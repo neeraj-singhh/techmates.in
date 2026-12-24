@@ -1,228 +1,158 @@
-// Careers Page JavaScript - Modal Functionality
+/**
+ * TechMates Consulting — Careers Application Modal (TechMates 2.0)
+ * Accessible dialog management, validation, and honest backend handling.
+ * Does NOT fabricate submission success when no backend endpoint is live.
+ */
 
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', () => {
     const modal = document.getElementById('applicationModal');
     const applyButtons = document.querySelectorAll('.btn-apply');
     const closeButton = document.getElementById('modalClose');
     const form = document.getElementById('applicationForm');
     const positionInput = document.getElementById('applicantPosition');
+    const nameInput = document.getElementById('applicantName');
 
-    // Open modal when Apply Now button is clicked
-    applyButtons.forEach(button => {
-        button.addEventListener('click', function() {
-            const position = this.getAttribute('data-position');
-            positionInput.value = position;
-            modal.classList.add('active');
-            document.body.style.overflow = 'hidden'; // Prevent background scrolling
+    if (!modal || !form || !positionInput) return;
+
+    let lastFocusedTrigger = null;
+
+    function isValidEmail(email) {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+    }
+
+    function clearAlert() {
+        const alert = form.querySelector('.form-alert');
+        if (alert) alert.remove();
+    }
+
+    function showAlert(type, iconClass, htmlContent) {
+        clearAlert();
+        const alert = document.createElement('div');
+        alert.className = `form-alert form-alert--${type}`;
+        alert.setAttribute('role', type === 'error' ? 'alert' : 'status');
+        alert.innerHTML = `<i class="${iconClass}" aria-hidden="true"></i><div>${htmlContent}</div>`;
+        form.insertBefore(alert, form.firstChild);
+    }
+
+    function setError(field, message) {
+        clearError(field);
+        field.classList.add('error');
+        field.setAttribute('aria-invalid', 'true');
+        const err = document.createElement('div');
+        err.className = 'field-error';
+        err.textContent = message;
+        field.parentElement.appendChild(err);
+    }
+
+    function clearError(field) {
+        field.classList.remove('error');
+        field.removeAttribute('aria-invalid');
+        const err = field.parentElement && field.parentElement.querySelector('.field-error');
+        if (err) err.remove();
+    }
+
+    function openModal(position, trigger) {
+        lastFocusedTrigger = trigger || null;
+        clearAlert();
+        form.querySelectorAll('input, textarea').forEach(clearError);
+        positionInput.value = position;
+        modal.classList.add('active');
+        modal.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('modal-open');
+        if (nameInput) {
+            window.setTimeout(() => nameInput.focus(), 40);
+        }
+    }
+
+    function closeModal() {
+        modal.classList.remove('active');
+        modal.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('modal-open');
+        clearAlert();
+        form.reset();
+        form.querySelectorAll('input, textarea').forEach(clearError);
+        if (lastFocusedTrigger) {
+            lastFocusedTrigger.focus();
+            lastFocusedTrigger = null;
+        }
+    }
+
+    applyButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+            const position = button.getAttribute('data-position') || 'Open Position';
+            openModal(position, button);
         });
     });
 
-    // Close modal when close button is clicked
     if (closeButton) {
         closeButton.addEventListener('click', closeModal);
     }
 
-    // Close modal when clicking outside (on overlay)
-    if (modal) {
-        modal.addEventListener('click', function(e) {
-            if (e.target.classList.contains('modal-overlay')) {
-                closeModal();
-            }
-        });
-    }
+    modal.addEventListener('click', (e) => {
+        if (e.target.classList.contains('modal-overlay')) {
+            closeModal();
+        }
+    });
 
-    // Close modal with Escape key
-    document.addEventListener('keydown', function(e) {
+    document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && modal.classList.contains('active')) {
             closeModal();
         }
     });
 
-    // Close modal function
-    function closeModal() {
-        modal.classList.remove('active');
-        document.body.style.overflow = ''; // Restore scrolling
-        form.reset(); // Reset form when closing
-    }
+    function validateForm() {
+        let valid = true;
+        const nameField = document.getElementById('applicantName');
+        const emailField = document.getElementById('applicantEmail');
 
-    // Form submission
-    if (form) {
-        form.addEventListener('submit', function(e) {
-            e.preventDefault();
-
-            // Get form data
-            const formData = new FormData(form);
-            const data = {
-                name: formData.get('name'),
-                email: formData.get('email'),
-                position: formData.get('position'),
-                message: formData.get('message')
-            };
-
-            // Validate form
-            if (validateApplicationForm(data)) {
-                // Show loading state
-                const submitBtn = form.querySelector('.btn-submit');
-                const originalText = submitBtn.textContent;
-                submitBtn.textContent = 'Submitting...';
-                submitBtn.disabled = true;
-
-                // Submit application (you can integrate with your backend API here)
-                submitApplication(data, submitBtn, originalText);
-            }
-        });
-    }
-
-    // Validate application form
-    function validateApplicationForm(data) {
-        let isValid = true;
-
-        // Validate name
-        if (!data.name || data.name.trim().length < 2) {
-            showFieldError('applicantName', 'Please enter your full name');
-            isValid = false;
+        if (!nameField.value.trim() || nameField.value.trim().length < 2) {
+            setError(nameField, 'Please enter your full name.');
+            valid = false;
         } else {
-            clearFieldError('applicantName');
+            clearError(nameField);
         }
 
-        // Validate email
-        if (!data.email || !isValidEmail(data.email)) {
-            showFieldError('applicantEmail', 'Please enter a valid email address');
-            isValid = false;
+        if (!emailField.value.trim() || !isValidEmail(emailField.value)) {
+            setError(emailField, 'Please enter a valid email address.');
+            valid = false;
         } else {
-            clearFieldError('applicantEmail');
+            clearError(emailField);
         }
 
-        // Validate position
-        if (!data.position || data.position.trim().length === 0) {
-            showFieldError('applicantPosition', 'Position is required');
-            isValid = false;
+        if (!positionInput.value.trim()) {
+            setError(positionInput, 'Position is required.');
+            valid = false;
         } else {
-            clearFieldError('applicantPosition');
+            clearError(positionInput);
         }
 
-        return isValid;
+        return valid;
     }
 
-    // Email validation
-    function isValidEmail(email) {
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        return emailRegex.test(email);
-    }
+    form.querySelectorAll('input, textarea').forEach((field) => {
+        field.addEventListener('input', () => clearError(field));
+    });
 
-    // Show field error
-    function showFieldError(fieldId, message) {
-        const field = document.getElementById(fieldId);
-        if (field) {
-            clearFieldError(fieldId);
-            field.classList.add('error');
-            const errorDiv = document.createElement('div');
-            errorDiv.className = 'error-message';
-            errorDiv.textContent = message;
-            field.parentNode.appendChild(errorDiv);
-        }
-    }
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!validateForm()) return;
 
-    // Clear field error
-    function clearFieldError(fieldId) {
-        const field = document.getElementById(fieldId);
-        if (field) {
-            field.classList.remove('error');
-            const errorMessage = field.parentNode.querySelector('.error-message');
-            if (errorMessage) {
-                errorMessage.remove();
-            }
-        }
-    }
+        const name = document.getElementById('applicantName').value.trim();
+        const email = document.getElementById('applicantEmail').value.trim();
+        const position = positionInput.value.trim();
+        const message = document.getElementById('applicantMessage').value.trim();
 
-    // Submit application (integrate with your backend API)
-    async function submitApplication(data, submitBtn, originalText) {
-        try {
-            // You can replace this with your actual API endpoint
-            // const response = await fetch('http://localhost:3001/api/careers/apply', {
-            //     method: 'POST',
-            //     headers: {
-            //         'Content-Type': 'application/json',
-            //     },
-            //     body: JSON.stringify(data)
-            // });
-            
-            // For now, simulate API call
-            await new Promise(resolve => setTimeout(resolve, 1500));
+        const subject = encodeURIComponent(`Job Application: ${position} — ${name}`);
+        const body = encodeURIComponent(
+            `Position: ${position}\nName: ${name}\nEmail: ${email}\n\nCover Message:\n${message || '(No message provided)'}`
+        );
+        const mailtoHref = `mailto:contact@techmates.in?subject=${subject}&body=${body}`;
 
-            // Simulate success response
-            // const result = await response.json();
-            // if (result.success) {
-                showSuccessMessage();
-                form.reset();
-                setTimeout(() => {
-                    closeModal();
-                }, 2000);
-            // } else {
-            //     showErrorMessage(result.message || 'Failed to submit application. Please try again.');
-            // }
-        } catch (error) {
-            console.error('Application submission error:', error);
-            showErrorMessage('Network error. Please check your connection and try again.');
-        } finally {
-            submitBtn.textContent = originalText;
-            submitBtn.disabled = false;
-        }
-    }
-
-    // Show success message
-    function showSuccessMessage() {
-        const successDiv = document.createElement('div');
-        successDiv.className = 'success-message';
-        successDiv.innerHTML = `
-            <i class="fas fa-check-circle"></i>
-            <strong>Thank you!</strong> Your application has been submitted successfully. We'll review it and get back to you soon.
-        `;
-        
-        form.insertBefore(successDiv, form.firstChild);
-        
-        // Remove success message after 5 seconds
-        setTimeout(() => {
-            successDiv.remove();
-        }, 5000);
-    }
-
-    // Show error message
-    function showErrorMessage(message) {
-        const errorDiv = document.createElement('div');
-        errorDiv.className = 'error-message';
-        errorDiv.style.marginBottom = '1rem';
-        errorDiv.innerHTML = `
-            <i class="fas fa-exclamation-circle"></i>
-            <strong>Error:</strong> ${message}
-        `;
-        
-        form.insertBefore(errorDiv, form.firstChild);
-        
-        // Remove error message after 5 seconds
-        setTimeout(() => {
-            errorDiv.remove();
-        }, 5000);
-    }
-
-    // Real-time validation on input
-    const formInputs = form.querySelectorAll('input, textarea');
-    formInputs.forEach(input => {
-        input.addEventListener('blur', function() {
-            const fieldName = this.name;
-            const value = this.value.trim();
-            
-            if (fieldName === 'name' && value.length < 2) {
-                showFieldError(this.id, 'Name must be at least 2 characters');
-            } else if (fieldName === 'email' && value && !isValidEmail(value)) {
-                showFieldError(this.id, 'Please enter a valid email address');
-            } else {
-                clearFieldError(this.id);
-            }
-        });
-
-        input.addEventListener('input', function() {
-            clearFieldError(this.id);
-        });
+        // Honest disclosure: no careers backend endpoint is currently configured in this repository.
+        showAlert(
+            'info',
+            'fas fa-circle-info',
+            `<strong>Online submission is not yet connected to a backend.</strong> Your application has <em>not</em> been automatically submitted. Please send it directly via email:<br><a href="${mailtoHref}">Open pre-filled application email to contact@techmates.in</a>`
+        );
     });
 });
